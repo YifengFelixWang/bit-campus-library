@@ -18,12 +18,20 @@ public final class RoleContext {
 
     private static final ThreadLocal<AppRole> ROLE = new ThreadLocal<>();
     private static final ThreadLocal<String> USERNAME = new ThreadLocal<>();
+    private static final ThreadLocal<String> REVIEW_DISPLAY_NAME = new ThreadLocal<>();
     private static final ThreadLocal<Long> USER_ID = new ThreadLocal<>();
 
     private RoleContext() {
     }
 
     public static void set(AppRole role, String username, Long userId) {
+        set(role, username, userId, null);
+    }
+
+    public static void set(AppRole role, String username, Long userId, String displayName) {
+        String nickname = displayName == null ? "" : displayName.strip();
+        REVIEW_DISPLAY_NAME.set(userId == null || username == null || username.isBlank() || nickname.isEmpty()
+                || nickname.equalsIgnoreCase(username.strip()) ? null : nickname);
         ROLE.set(role);
         USERNAME.set(username);
         USER_ID.set(userId);
@@ -36,6 +44,11 @@ public final class RoleContext {
 
     public static String username() {
         return USERNAME.get();
+    }
+
+    /** 经过身份服务验证的书评署名。登录名不作为公开昵称。 */
+    public static String reviewDisplayName() {
+        return REVIEW_DISPLAY_NAME.get();
     }
 
     public static Long userId() {
@@ -52,6 +65,7 @@ public final class RoleContext {
     public static void clear() {
         ROLE.remove();
         USERNAME.remove();
+        REVIEW_DISPLAY_NAME.remove();
         USER_ID.remove();
     }
 }

@@ -128,9 +128,9 @@ function mapBook(row, stats) {
 }
 
 /**
- * 评价映射：后端字段是 reviewId/bookId/bookTitle/userId/rating/content/createdAt，
+ * 评价映射：接口提供作者公开昵称 authorDisplayName，
  * 前端各处（详情弹窗、书架评价、评分聚合）读的是下划线形式，这里统一一次。
- * 后端没有返回用户名，先用「读者 #id」占位，不再伪造姓名。
+ * 没有公开昵称的书评统一署名「书屋读者」。
  */
 function mapReview(r) {
   return {
@@ -139,7 +139,7 @@ function mapReview(r) {
     book_id: Number(r.bookId != null ? r.bookId : r.book_id),
     book_title: r.bookTitle || r.book_title || "",
     user_id: Number(r.userId != null ? r.userId : r.user_id),
-    user_name: r.userName || r.user_name || ("读者 #" + (r.userId != null ? r.userId : r.user_id)),
+    user_name: String(r.authorDisplayName || "").trim() || "书屋读者",
     rating: Number(r.rating) || 0,
     content: r.content || "",
     created_at: r.createdAt || r.created_at || "",

@@ -43,6 +43,7 @@ public class AuthFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         RoleContext.AppRole role = RoleContext.AppRole.READER;
         String username = null;
+        String displayName = null;
         Long userId = null;
         if (header != null) {
             if (!header.startsWith("Bearer ") || header.substring(7).isBlank()) {
@@ -56,6 +57,7 @@ public class AuthFilter extends OncePerRequestFilter {
                     return;
                 }
                 username = identity.username();
+                displayName = identity.displayName();
                 userId = identity.id();
                 role = mapRole(identity.roles());
             } catch (org.springframework.web.client.HttpClientErrorException.Unauthorized e) {
@@ -66,7 +68,7 @@ public class AuthFilter extends OncePerRequestFilter {
                 return;
             }
         }
-        RoleContext.set(role, username, userId);
+        RoleContext.set(role, username, userId, displayName);
         try {
             String path = request.getRequestURI();
             String method = request.getMethod().toUpperCase();

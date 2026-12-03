@@ -7,6 +7,13 @@
 \set bit_seed_librarian_pw `printenv LOAN_DB_LIBRARIAN01_PASSWORD`
 BEGIN;
 SET LOCAL lockwait_timeout = 5000;
+-- openGauss installations used by the course also support this catalog check.
+DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='catalog'
+   AND table_name='review' AND column_name='author_display_name') THEN
+  ALTER TABLE catalog.review ADD COLUMN author_display_name varchar(100);
+ END IF;
+END $$;
 LOCK TABLE catalog.category, catalog.author, catalog.book, catalog.book_author,
            catalog.media, loan.book_snapshot, loan.book_copy IN SHARE ROW EXCLUSIVE MODE;
 
@@ -123,18 +130,20 @@ END $$;
 -- User IDs follow the live identity-service convention under the same writer lock.
 LOCK TABLE iam.app_user IN SHARE ROW EXCLUSIVE MODE;
 CREATE TEMP TABLE de26_people AS
- SELECT n, 'bit_demo26_r' || lpad(n::text,2,'0') AS uname,
-        '课程演示读者 ' || lpad(n::text,2,'0') AS label
- FROM generate_series(1,12) AS n;
+ SELECT n, 'bit_demo26_r' || lpad(n::text,2,'0') AS uname, nickname AS label
+ FROM (VALUES (1,'纸间松风'),(2,'晚归的鸽子'),(3,'阿栗'),(4,'半盏清茶'),(5,'慢慢翻页'),(6,'小满'),(7,'北窗听雨'),(8,'蓝墨水'),(9,'山雀'),(10,'白舟'),(11,'橘子汽水'),(12,'青禾')) AS v(n,nickname);
 DO $$ BEGIN
  IF EXISTS (SELECT 1 FROM iam.app_user u JOIN de26_people p ON p.uname=u.username
-     WHERE u.display_name<>p.label OR u.password_hash<>'!BIT-DEMO-202612-SYNTHETIC!' OR u.enabled OR u.deleted)
+     WHERE u.password_hash<>'!BIT-DEMO-202612-SYNTHETIC!' OR u.enabled OR u.deleted)
  THEN RAISE EXCEPTION 'DEMO_READER_NAME_IN_USE'; END IF;
 END $$;
 INSERT INTO iam.app_user(user_id,username,password_hash,display_name,enabled,updated_at,deleted)
  SELECT (SELECT coalesce(max(user_id),0) FROM iam.app_user)+row_number() OVER(ORDER BY p.n),
         p.uname,'!BIT-DEMO-202612-SYNTHETIC!',p.label,false,localtimestamp,false
  FROM de26_people p WHERE NOT EXISTS (SELECT 1 FROM iam.app_user u WHERE u.username=p.uname);
+UPDATE iam.app_user u SET display_name=p.label,updated_at=localtimestamp
+ FROM de26_people p WHERE u.username=p.uname AND u.password_hash='!BIT-DEMO-202612-SYNTHETIC!'
+ AND NOT u.enabled AND NOT u.deleted AND u.display_name IS DISTINCT FROM p.label;
 CREATE TEMP TABLE de26_readers AS
  SELECT p.n,u.user_id,u.display_name,u.updated_at FROM de26_people p JOIN iam.app_user u ON u.username=p.uname;
 INSERT INTO iam.user_role(user_id,role_id)
@@ -145,6 +154,8 @@ INSERT INTO loan.borrower_account(user_id,max_loan_count,active,updated_at)
 INSERT INTO report.reader_dim(user_id,display_name,role_code,source_updated_at,synced_at,deleted)
  SELECT r.user_id,r.display_name,'READER',r.updated_at,localtimestamp,false FROM de26_readers r
  WHERE NOT EXISTS (SELECT 1 FROM report.reader_dim x WHERE x.user_id=r.user_id);
+UPDATE report.reader_dim d SET display_name=r.display_name,source_updated_at=r.updated_at,synced_at=localtimestamp
+ FROM de26_readers r WHERE r.user_id=d.user_id AND d.display_name IS DISTINCT FROM r.display_name;
 INSERT INTO report.category_dim(category_id,category_name,source_updated_at,synced_at,deleted)
  SELECT DISTINCT c.category_id,c.category_name,c.updated_at,localtimestamp,c.deleted
  FROM demo_books d JOIN catalog.book b ON b.book_id=d.book_id JOIN catalog.category c ON c.category_id=b.category_id
@@ -217,17 +228,23 @@ INSERT INTO de26_notes VALUES
 (7,'狐狸谈驯养的段落让我停下来，特别之处来自一起度过的时间。','第二次读才发现不同星球上的大人，各自有一套很认真又荒唐的逻辑。','玫瑰的自尊和小王子的迟疑写得很轻，却是我最容易代入的地方。','沙漠里的水井让抽象的珍惜落到了具体的场景里。'),
 (8,'几次买车和失车串起了祥子的变化，城市对个人的压力越来越具体。','街景不只是背景，天气和道路都在影响拉车人的每一天。','虎妞和小福子的处境很不同，放在同一座城里看更有感触。','再读开头祥子看待新车的眼光，与后来的沉默相对照，很有冲击力。');
 LOCK TABLE catalog.review IN SHARE ROW EXCLUSIVE MODE;
-INSERT INTO catalog.review(review_id,book_id,user_id,rating,content,created_at,updated_at,deleted)
+UPDATE catalog.review x SET author_display_name=r.display_name,
+ content=CASE WHEN x.content LIKE '【课程演示】%' THEN substr(x.content,char_length('【课程演示】')+1) ELSE x.content END
+ FROM de26_events e JOIN de26_readers r ON r.user_id=e.user_id JOIN loan.loan_record l ON l.loan_id=e.loan_id
+ WHERE e.finished AND l.user_id=e.user_id AND l.book_id=e.book_id AND l.copy_id=e.copy_id AND l.status='RETURNED'
+ AND x.book_id=e.book_id AND x.user_id=e.user_id AND x.created_at=l.returned_at+interval '3 hours'
+ AND (x.author_display_name IS DISTINCT FROM r.display_name OR x.content LIKE '【课程演示】%');
+INSERT INTO catalog.review(review_id,book_id,user_id,rating,author_display_name,content,created_at,updated_at,deleted)
  SELECT (SELECT coalesce(max(review_id),0) FROM catalog.review)+row_number() OVER (ORDER BY e.pos,e.slot),
  e.book_id,e.user_id,CASE WHEN (e.pos+e.slot)%7=0 THEN 3 ELSE 4+(e.pos+e.slot)%2 END,
- '【课程演示】'||CASE e.slot WHEN 1 THEN n.note_a WHEN 2 THEN n.note_b WHEN 3 THEN n.note_c ELSE n.note_d END,
+ r.display_name, CASE e.slot WHEN 1 THEN n.note_a WHEN 2 THEN n.note_b WHEN 3 THEN n.note_c ELSE n.note_d END,
  l.returned_at+interval '3 hours',l.returned_at+interval '3 hours',false
- FROM de26_events e JOIN de26_notes n ON n.pos=e.pos JOIN loan.loan_record l ON l.loan_id=e.loan_id
+ FROM de26_events e JOIN de26_notes n ON n.pos=e.pos JOIN de26_readers r ON r.user_id=e.user_id JOIN loan.loan_record l ON l.loan_id=e.loan_id
  WHERE e.finished AND l.status='RETURNED'
  AND NOT EXISTS(SELECT 1 FROM catalog.review x WHERE x.user_id=e.user_id AND x.book_id=e.book_id AND NOT x.deleted);
 DO $$ BEGIN
  IF (SELECT count(*) FROM de26_events e JOIN loan.loan_record l ON l.loan_id=e.loan_id AND l.user_id=e.user_id AND l.book_id=e.book_id AND l.copy_id=e.copy_id AND NOT l.deleted)<>28 OR
- (SELECT count(*) FROM de26_events e JOIN catalog.review r ON r.book_id=e.book_id AND r.user_id=e.user_id AND NOT r.deleted AND r.rating BETWEEN 1 AND 5 AND r.content LIKE '【课程演示】%' WHERE e.finished)<>25 OR
+ (SELECT count(*) FROM de26_events e JOIN catalog.review r ON r.book_id=e.book_id AND r.user_id=e.user_id AND NOT r.deleted AND r.rating BETWEEN 1 AND 5 JOIN de26_readers p ON p.user_id=e.user_id AND r.author_display_name=p.display_name WHERE e.finished)<>25 OR
  (SELECT count(*) FROM de26_events e JOIN loan.loan_audit a ON a.loan_id=e.loan_id AND a.operator_user_id=3 AND a.request_no IN(e.bkey,e.rkey))<>53
  THEN RAISE EXCEPTION 'DEMO_FIXTURE_VERIFICATION_FAILED'; END IF;
 END $$;

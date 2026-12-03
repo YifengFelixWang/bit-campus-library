@@ -36,7 +36,7 @@ BIT 书屋是一个基于 Vue 和 openGauss 的校园图书借阅系统。读者
 
 ## 在本机运行
 
-1. 准备 Java 21、Maven、Python 3 和可访问的 openGauss `library` 数据库。新库先按[数据库初始化说明](database/opengauss/README.md)创建角色并导入基础数据，再依次应用[馆藏扩展](database/catalog/010_web_schema.sql)、[书评与公告](database/patch/003_reviews_announcements.sql)、[书目检索函数](database/catalog/020_book_search.sql)。启用自助注册读者借还时，还需应用[自助读者角色补丁](database/patch/2026-11-24_self_registered_readers.sql)。
+1. 准备 Java 21、Maven、Python 3 和可访问的 openGauss `library` 数据库。新库先按[数据库初始化说明](database/opengauss/README.md)创建角色并导入基础数据，再依次应用[馆藏扩展](database/catalog/010_web_schema.sql)、[书评与公告](database/patch/003_reviews_announcements.sql)、[书目检索函数](database/catalog/020_book_search.sql)，最后应用[书评昵称迁移](database/patch/2026-12-03_review_names.sql)。启用自助注册读者借还时，还需应用[自助读者角色补丁](database/patch/2026-11-24_self_registered_readers.sql)。
 2. 将 [database/opengauss/env.example](database/opengauss/env.example) 复制为同目录的 `.env`，填入本机数据库地址和业务角色口令。首次初始化演示账号时，在对应的 `IAM_SEED_…_PASSWORD` 项中设置各账号的网页登录密码。
 3. 在仓库根目录运行以下命令。终端显示 `Ready` 后，打开[本机书屋](http://127.0.0.1:8080/)。按 **Ctrl+C** 结束本次运行。
 

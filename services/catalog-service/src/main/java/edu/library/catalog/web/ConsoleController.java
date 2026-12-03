@@ -79,6 +79,7 @@ public class ConsoleController {
                        r.book_id    as "bookId",
                        b.title      as "bookTitle",
                        r.user_id    as "userId",
+                       r.author_display_name as "authorDisplayName",
                        r.rating     as "rating",
                        r.content    as "content",
                        r.created_at as "createdAt"
@@ -115,6 +116,7 @@ public class ConsoleController {
                 "select count(*) from catalog.book where book_id=? and deleted=false", Integer.class, f.bookId());
         if (bookExists == null || bookExists == 0) return fail("BOOK_NOT_FOUND", "图书不存在");
 
+        String authorDisplayName = RoleContext.reviewDisplayName();
         Long reviewId = tx.execute(s -> {
             Long id = jdbc.queryForObject("select coalesce(max(review_id),0)+1 from catalog.review", Long.class);
             // 同一用户对同一本书只保留一条有效评价（唯一索引保证），重复提交则更新
@@ -124,18 +126,18 @@ public class ConsoleController {
                     """, Integer.class, f.bookId(), userId);
             if (exists != null && exists > 0) {
                 jdbc.update("""
-                        update catalog.review set rating=?, content=?, updated_at=localtimestamp
+                        update catalog.review set rating=?, content=?, author_display_name=?, updated_at=localtimestamp
                          where book_id=? and user_id=? and deleted=false
-                        """, f.rating(), f.content(), f.bookId(), userId);
+                        """, f.rating(), f.content(), authorDisplayName, f.bookId(), userId);
                 return jdbc.queryForObject("""
                         select review_id from catalog.review
                          where book_id=? and user_id=? and deleted=false
                         """, Long.class, f.bookId(), userId);
             }
             jdbc.update("""
-                    insert into catalog.review (review_id,book_id,user_id,rating,content,created_at,updated_at,deleted)
-                    values (?,?,?,?,?,localtimestamp,localtimestamp,false)
-                    """, id, f.bookId(), userId, f.rating(), f.content());
+                    insert into catalog.review (review_id,book_id,user_id,rating,content,author_display_name,created_at,updated_at,deleted)
+                    values (?,?,?,?,?,?,localtimestamp,localtimestamp,false)
+                    """, id, f.bookId(), userId, f.rating(), f.content(), authorDisplayName);
             return id;
         });
         return ok(Map.of("reviewId", reviewId, "bookId", f.bookId(), "rating", f.rating()));

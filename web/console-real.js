@@ -285,7 +285,7 @@
     var rows = res.ok ? res.data.items : [];
     var cols = [
       { key: "book", label: "图书", render: function (r) { return '<span class="strong">' + esc(r.bookTitle) + "</span>"; } },
-      { key: "user", label: "读者", render: function (r) { return esc(r.username || ("#" + r.userId)); } },
+      { key: "user", label: "读者", render: function (r) { return esc(String(r.authorDisplayName || "").trim() || "书屋读者"); } },
       { key: "rating", label: "评分", cls: "num", render: function (r) { return "<b>" + r.rating + "</b> / 5"; } },
       { key: "content", label: "内容", render: function (r) { return '<span class="small">' + esc(r.content || "—") + "</span>"; } },
       { key: "time", label: "时间", render: function (r) { return '<span class="nowrap small">' + C.fmtDateTime(r.createdAt) + "</span>"; } },

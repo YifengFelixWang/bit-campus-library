@@ -10,7 +10,11 @@ import org.springframework.web.client.RestClient;
 
 @Component
 public class IdentityClient {
-    public record Identity(long id, String username, List<String> roles) {}
+    public record Identity(long id, String username, String displayName, List<String> roles) {
+        public Identity(long id, String username, List<String> roles) {
+            this(id, username, null, roles);
+        }
+    }
 
     private final RestClient http;
     private final String url;
