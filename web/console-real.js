@@ -15,62 +15,45 @@
   if (C.tabs && C.tabs.overview) C.tabs.overview.perm = "console:access";
 
   function renderRoleLanding(role) {
-    var cfg = role === "analyst"
-      ? {
-          title: "数据分析员工作台",
-          desc: "职责：多条件查询、数据导入导出。数据来自 report schema 的四张投影表（由 D 的报表服务提供）。",
-          items: [
-            ["多条件查询（分类 / 图书 / 借阅状态 / 日期）", "report-service · D", "READY", "report-query"],
-            ["借阅统计与报表", "report-service · D", "READY", ["report-stats", "report-export"]],
-            ["书目与借阅导出", "已可用：控制台『数据导入导出』页", "READY", "data"]
-          ]
-        }
-      : {
-          title: "运维管理员工作台",
-          desc: "职责：查看数据库状态、备份恢复、主备切换。执行端由 E 的 dbops-service 提供。",
-          items: [
-            ["数据库连接状态", "dbops-service · 真实状态", "READY", "connection"],
-            ["备份 / 恢复任务", "dbops-service · 已接入", "READY", "backup"],
-            ["主备拓扑与切换", "dbops-service · 已接入", "READY", "servers"],
-            ["审计日志", "loan.loan_audit · 待接入", "PENDING"]
-          ]
-        };
+    var cfg = role === "analyst" ? {
+      name: "数据分析员",
+      desc: "多条件查询、借阅统计与 CSV 导出。数据来自报表服务的投影表。",
+      items: [
+        { tab: "report-query", title: "多条件查询", desc: "按分类、图书、借阅状态和日期筛选记录。", tag: "报表服务" },
+        { tab: "report-stats", title: "借阅统计", desc: "按分类查看借阅次数与未归还册数。", tag: "报表服务" },
+        { tab: "report-export", title: "统计导出", desc: "将筛选后的查询结果导出为 CSV。", tag: "报表服务" },
+        { tab: "data", title: "数据导入导出", desc: "查看书目与借阅数据的导出选项。", tag: "数据 I/O" }
+      ]
+    } : {
+      name: "运维员",
+      desc: "查看数据库连接、主备状态和备份恢复任务。运行状态由 dbops-service 提供。",
+      items: [
+        { tab: "servers", title: "主备服务器", desc: "查看节点角色、主备拓扑和切换状态。", tag: "高可用" },
+        { tab: "backup", title: "备份与恢复", desc: "查看备份记录和恢复任务的执行情况。", tag: "备份" },
+        { title: "审计日志", desc: "借阅审计已写入数据库，查询界面待接入。", tag: "待接入" },
+        { tab: "connection", title: "数据库连接", desc: "查看当前连接的库、账号、会话与版本。", tag: "只读" }
+      ]
+    };
+
+    var cards = cfg.items.map(function (item) {
+      var content = '<div class="workbench-card-head"><strong>' + esc(item.title) + '</strong>' +
+        '<span class="workbench-tag oc-small">' + esc(item.tag) + '</span></div>' +
+        '<p class="small muted">' + esc(item.desc) + '</p>';
+      if (!item.tab) return '<article class="workbench-card">' + content + '</article>';
+      return '<a class="workbench-card" href="#console/' + esc(item.tab) + '">' + content +
+        '<span class="workbench-link oc-small">进入 →</span></a>';
+    });
 
     C.setActions("");
-    C.body().innerHTML = [
-      '<div class="panel"><div class="panel-head"><div><h2>' + esc(cfg.title) + "</h2><p>" + esc(cfg.desc) + "</p></div></div>",
-      '  <div class="toolbar" style="flex-direction:column;align-items:stretch;gap:10px">',
-      cfg.items.map(function (it) {
-        var tone = it[2] === "READY" ? "green" : "gray";
-        var nav = "";
-        if (it[2] === "READY" && it[3]) {
-          if (Array.isArray(it[3])) {
-            nav = it[3].map(function (tab) {
-              var label = tab === "report-stats" ? "借阅统计" : (tab === "report-export" ? "统计导出" : tab);
-              return '<button class="btn btn-ghost btn-sm" type="button" data-goto-tab="' + esc(tab) + '">' + esc(label) + "</button>";
-            }).join(" ");
-          } else {
-            nav = '<button class="btn btn-primary btn-sm" type="button" data-goto-tab="' + esc(it[3]) + '">进入</button>';
-          }
-        }
-        return '<div style="display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid #e3ebf3;border-radius:8px">' +
-          C.badge(it[2] === "READY" ? "可用" : "待接入", tone) +
-          '<span style="flex:1">' + esc(it[0]) + "</span>" +
-          '<span class="small muted">' + esc(it[1]) + "</span>" +
-          (nav ? '<span style="display:flex;gap:6px;flex-wrap:wrap">' + nav + "</span>" : "") +
-          "</div>";
-      }).join(""),
-      "  </div>",
-      '  <p class="hint">当前角色不会访问 catalog / loan 的业务数据，只能看到本职责范围内的内容。</p>',
-      "</div>"
+    var body = C.body();
+    body.onclick = null;
+    body.innerHTML = [
+      '<div class="workbench-banner"><div class="workbench-heading">',
+      '<span class="workbench-mark" aria-hidden="true">' + esc(cfg.name.slice(0, 1)) + '</span>',
+      '<h2>' + esc(cfg.name) + '工作台</h2><span class="workbench-tag oc-small">' + esc(cfg.name) + '</span></div>',
+      '<p class="oc-dim">' + esc(cfg.desc) + '</p></div>',
+      '<div class="workbench-grid">' + cards.join("") + '</div>'
     ].join("");
-
-    C.body().onclick = function (event) {
-      var btn = event.target.closest("button[data-goto-tab]");
-      if (!btn) return;
-      var tab = btn.getAttribute("data-goto-tab");
-      if (tab) window.location.hash = "#console/" + tab;
-    };
   }
 
   C.registry.overview = async function () {
