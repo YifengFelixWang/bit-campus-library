@@ -725,8 +725,8 @@ COPY iam.app_role (role_id, role_code, role_name) FROM stdin;
 --
 
 COPY iam.app_user (user_id, username, password_hash, display_name, enabled, updated_at, deleted) FROM stdin;
-1	reader01	REPLACE_WITH_HASH	读者一	t	2026-10-01 09:00:00	f
-2	reader02	REPLACE_WITH_HASH	读者二	t	2026-10-01 09:00:00	f
+1	reader01	REPLACE_WITH_HASH	白桃乌龙	t	2026-10-01 09:00:00	f
+2	reader02	REPLACE_WITH_HASH	慢慢读	t	2026-10-01 09:00:00	f
 3	librarian01	REPLACE_WITH_HASH	馆员一	t	2026-10-01 09:00:00	f
 4	analyst01	REPLACE_WITH_HASH	分析员一	t	2026-10-01 09:00:00	f
 \.
@@ -875,8 +875,8 @@ COPY report.loan_fact (loan_id, user_id, book_id, copy_id, status, borrowed_at, 
 --
 
 COPY report.reader_dim (user_id, display_name, role_code, source_updated_at, synced_at, deleted) FROM stdin;
-1	读者一	READER	2026-10-01 09:00:00	2026-10-29 08:23:57.847483	f
-2	读者二	READER	2026-10-01 09:00:00	2026-10-29 08:23:57.847483	f
+1	白桃乌龙	READER	2026-10-01 09:00:00	2026-10-29 08:23:57.847483	f
+2	慢慢读	READER	2026-10-01 09:00:00	2026-10-29 08:23:57.847483	f
 \.
 ;
 

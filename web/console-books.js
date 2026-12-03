@@ -519,12 +519,12 @@
     var q = (filter.q || "").trim().toLowerCase();
     if (q) {
       rows = rows.filter(function (r) {
-        return [r.book_title, r.barcode, String(r.user_id)].join(" ").toLowerCase().indexOf(q) !== -1;
+        return [r.reader_display_name, r.book_title, r.barcode, String(r.user_id)].join(" ").toLowerCase().indexOf(q) !== -1;
       });
     }
     var cols = [
       { key: "borrow_id", label: "借阅号", render: function (r) { return '<span class="mono small">' + esc(r.loan_id) + "</span>"; } },
-      { key: "user", label: "读者", render: function (r) { return '<span class="strong">#' + esc(r.user_id) + "</span>"; } },
+      { key: "user", label: "读者", render: function (r) { return '<span class="strong">' + esc(r.reader_display_name || "书屋读者") + "</span>"; } },
       { key: "book_title", label: "图书", render: function (r) {
         return '<span class="strong">' + esc(r.book_title) + '</span><div class="small muted">' + esc(r.barcode || "") + "</div>";
       } },

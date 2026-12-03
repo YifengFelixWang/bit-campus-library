@@ -180,6 +180,7 @@ function mapLoan(l) {
     borrow_id: l.loan_id,
     loan_id: l.loan_id,
     user_id: l.user_id,
+    reader_display_name: String(l.reader_display_name || "").trim() || "书屋读者",
     book_id: l.book_id,
     copy_id: l.copy_id,
     book_title: l.title,

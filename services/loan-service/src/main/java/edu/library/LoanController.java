@@ -24,7 +24,13 @@ public class LoanController {
   f.setConnectTimeout(Duration.ofSeconds(3));f.setReadTimeout(Duration.ofSeconds(5));
   this.identity=RestClient.builder().requestFactory(f).build();
  }
- public record User(long id,List<String> roles,String username) {}
+ public record User(long id,List<String> roles,String username,String displayName) {
+  public User(long id,List<String> roles,String username){this(id,roles,username,null);}
+  String publicDisplayName(){
+   String name=displayName==null?"":displayName.strip();
+   return name.isEmpty() || username==null || username.isBlank() || name.equalsIgnoreCase(username.strip()) ? "书屋读者" : name;
+  }
+ }
  public record Borrow(long readerId,long copyId,int days,String requestKey) {}
  public record Return(String requestKey) {}
  public record Copy(long bookId,String barcode) {}
@@ -59,7 +65,7 @@ public class LoanController {
  static void valid(boolean condition){if(!condition)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);}
  @GetMapping("/health") Object health(){return Map.of("status","UP");}
  @GetMapping("/me") Object me(@RequestHeader(value="Authorization",required=false) String token){
-  User u=user(token);ensureBorrower(u.id());return Map.of("id",u.id(),"roles",u.roles(),"username",u.username(),"database",sessions.db(u.id()).queryForMap("select current_user as current_user,session_user as session_user"));
+  User u=user(token);ensureBorrower(u.id());return Map.of("id",u.id(),"roles",u.roles(),"username",u.username(),"displayName",u.publicDisplayName(),"database",sessions.db(u.id()).queryForMap("select current_user as current_user,session_user as session_user"));
  }
  /**
   * 公开的库存统计：只给每本书「在架 / 总册数」，不含副本条码，匿名也能看。
@@ -137,13 +143,27 @@ public class LoanController {
   return sessions.transaction(u.id(),db->{
    db.execute("lock table loan.borrower_account in exclusive mode");
    if(db.update("update loan.borrower_account set max_loan_count=?,active=?,updated_at=clock_timestamp() where user_id=?",b.maxLoanCount(),b.active(),b.userId())==0)
-    db.update("insert into loan.borrower_account values(?,?,?,clock_timestamp())",b.userId(),b.maxLoanCount(),b.active());
+    db.update("insert into loan.borrower_account(user_id,max_loan_count,active,updated_at) values(?,?,?,clock_timestamp())",b.userId(),b.maxLoanCount(),b.active());
    return Map.of("user_id",b.userId());
   });
  }
  @GetMapping("/loans") Object loans(@RequestHeader(value="Authorization",required=false) String token,@RequestParam(defaultValue="0") long after,@RequestParam(defaultValue="false") boolean all){
   User u=user(token);if(all)staff(u);
-  return sessions.db(u.id()).queryForList("select l.*,b.title,c.barcode,(l.status='BORROWED' and l.due_at<localtimestamp) as overdue from loan.loan_record l join loan.book_copy c on c.copy_id=l.copy_id join loan.book_snapshot b on b.book_id=l.book_id where l.loan_id>? and not l.deleted"+(all?"":" and l.user_id=?")+" order by l.loan_id limit 100",all?new Object[]{after}:new Object[]{after,u.id()});
+  String sql="""
+      select l.*,b.title,c.barcode,
+             coalesce(nullif(trim(a.public_display_name),''),
+                      case when l.user_id=? then cast(? as varchar(100)) end,
+                      '书屋读者') as reader_display_name,
+             (l.status='BORROWED' and l.due_at<localtimestamp) as overdue
+        from loan.loan_record l
+        join loan.book_copy c on c.copy_id=l.copy_id
+        join loan.book_snapshot b on b.book_id=l.book_id
+        left join loan.borrower_account a on a.user_id=l.user_id
+       where l.loan_id>? and not l.deleted
+      """ + (all?"":" and l.user_id=?") + " order by l.loan_id limit 100";
+  Object[] params=all ? new Object[]{u.id(),u.publicDisplayName(),after}
+                      : new Object[]{u.id(),u.publicDisplayName(),after,u.id()};
+  return sessions.db(u.id()).queryForList(sql,params);
  }
  @GetMapping("/borrow-counts") Object borrowCounts(){
   return sessions.db(1).queryForList("select book_id,count(*) as borrows from loan.loan_record where not deleted group by book_id order by book_id");

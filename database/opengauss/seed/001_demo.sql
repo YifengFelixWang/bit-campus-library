@@ -43,8 +43,8 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO iam.app_user (user_id, username, password_hash, display_name, enabled, updated_at, deleted) VALUES
-    (1, 'reader01', 'REPLACE_WITH_HASH', '读者一', TRUE, TIMESTAMP '2026-10-01 09:00:00', FALSE),
-    (2, 'reader02', 'REPLACE_WITH_HASH', '读者二', TRUE, TIMESTAMP '2026-10-01 09:00:00', FALSE),
+    (1, 'reader01', 'REPLACE_WITH_HASH', '白桃乌龙', TRUE, TIMESTAMP '2026-10-01 09:00:00', FALSE),
+    (2, 'reader02', 'REPLACE_WITH_HASH', '慢慢读', TRUE, TIMESTAMP '2026-10-01 09:00:00', FALSE),
     (3, 'librarian01', 'REPLACE_WITH_HASH', '馆员一', TRUE, TIMESTAMP '2026-10-01 09:00:00', FALSE),
     (4, 'analyst01', 'REPLACE_WITH_HASH', '分析员一', TRUE, TIMESTAMP '2026-10-01 09:00:00', FALSE);
 
@@ -128,8 +128,8 @@ INSERT INTO report.book_dim (book_id, title, isbn, category_id, author_names, so
     (4, '数据库系统概念', '978-7-00000004', 2, 'Abraham Silberschatz', TIMESTAMP '2026-10-01 09:00:00', FALSE);
 
 INSERT INTO report.reader_dim (user_id, display_name, role_code, source_updated_at, deleted) VALUES
-    (1, '读者一', 'READER', TIMESTAMP '2026-10-01 09:00:00', FALSE),
-    (2, '读者二', 'READER', TIMESTAMP '2026-10-01 09:00:00', FALSE);
+    (1, '白桃乌龙', 'READER', TIMESTAMP '2026-10-01 09:00:00', FALSE),
+    (2, '慢慢读', 'READER', TIMESTAMP '2026-10-01 09:00:00', FALSE);
 
 INSERT INTO report.loan_fact (
     loan_id, user_id, book_id, copy_id, status, borrowed_at, due_at, returned_at, source_updated_at, deleted

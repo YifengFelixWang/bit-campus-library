@@ -12,15 +12,18 @@ DO $$ BEGIN
 END $$;
 CREATE TEMP TABLE IF NOT EXISTS bit_review_fixture_names(n integer PRIMARY KEY, uname varchar(64), nickname varchar(100)) ON COMMIT DELETE ROWS;
 TRUNCATE TABLE pg_temp.bit_review_fixture_names;
-INSERT INTO pg_temp.bit_review_fixture_names
- SELECT v.n,'bit_demo26_r'||lpad(v.n::text,2,'0'),v.nickname FROM (VALUES (1,'纸间松风'),(2,'晚归的鸽子'),(3,'阿栗'),(4,'半盏清茶'),(5,'慢慢翻页'),(6,'小满'),(7,'北窗听雨'),(8,'蓝墨水'),(9,'山雀'),(10,'白舟'),(11,'橘子汽水'),(12,'青禾')) AS v(n,nickname);
+INSERT INTO pg_temp.bit_review_fixture_names(n,uname,nickname)
+ SELECT v.n,'bit_demo26_r'||lpad(v.n::text,2,'0'),v.nickname FROM (VALUES (1,'阿栗'),(2,'半糖乌龙'),(3,'小卷毛'),(4,'书签掉了'),(5,'木木'),(6,'今天读几页'),(7,'北窗'),(8,'蓝墨水'),(9,'山雀'),(10,'阿舟'),(11,'橘子汽水'),(12,'小满')) AS v(n,nickname);
 UPDATE iam.app_user u SET display_name=p.nickname,updated_at=localtimestamp
  FROM pg_temp.bit_review_fixture_names p WHERE u.username=p.uname AND u.password_hash='!BIT-DEMO-202612-SYNTHETIC!'
- AND NOT u.enabled AND NOT u.deleted AND u.display_name IS DISTINCT FROM p.nickname;
+ AND NOT u.enabled AND NOT u.deleted AND btrim(u.display_name) IN(p.nickname,p.uname,'','课程演示读者 '||lpad(p.n::text,2,'0'),
+   CASE p.n WHEN 1 THEN '纸间松风' WHEN 2 THEN '晚归的鸽子' WHEN 3 THEN '阿栗' WHEN 4 THEN '半盏清茶' WHEN 5 THEN '慢慢翻页' WHEN 6 THEN '小满' WHEN 7 THEN '北窗听雨' WHEN 8 THEN '蓝墨水' WHEN 9 THEN '山雀' WHEN 10 THEN '白舟' WHEN 11 THEN '橘子汽水' WHEN 12 THEN '青禾' END,
+   CASE p.n WHEN 1 THEN '陈思远' WHEN 2 THEN '周宁' WHEN 3 THEN '李嘉欣' WHEN 4 THEN '顾文清' WHEN 5 THEN '程昕' WHEN 6 THEN '赵雨桐' WHEN 7 THEN '许知行' WHEN 8 THEN '梁悦' WHEN 9 THEN '韩若琳' WHEN 10 THEN '宋明轩' WHEN 11 THEN '唐婧' WHEN 12 THEN '沈一帆' END)
+ AND u.display_name IS DISTINCT FROM p.nickname;
 UPDATE report.reader_dim d SET display_name=p.nickname,source_updated_at=u.updated_at,synced_at=localtimestamp
  FROM iam.app_user u JOIN pg_temp.bit_review_fixture_names p ON u.username=p.uname AND u.password_hash='!BIT-DEMO-202612-SYNTHETIC!'
  AND NOT u.enabled AND NOT u.deleted
- WHERE d.user_id=u.user_id AND d.display_name IS DISTINCT FROM p.nickname;
+ WHERE d.user_id=u.user_id AND u.display_name=p.nickname AND d.display_name IS DISTINCT FROM p.nickname;
 -- Match the seed's book ISBN, reader assignment, copy barcode, both audited request keys,
 -- and original review timestamp. Other reviews by the same author are outside this update.
 WITH finished AS (
@@ -37,7 +40,7 @@ WITH finished AS (
     AND bo.request_no='BITDEMO26-B-'||b.isbn||'-'||slots.slot
  JOIN loan.request_dedup ret ON ret.loan_id=l.loan_id AND ret.copy_id=c.copy_id AND ret.user_id=3 AND ret.operation_type='RETURN'
     AND ret.request_no='BITDEMO26-R-'||b.isbn||'-'||slots.slot
- WHERE slots.slot<=2+(ed.pos%3) AND p.n=1+((ed.pos*2+slots.slot-1)%12)
+ WHERE u.display_name=p.nickname AND slots.slot<=2+(ed.pos%3) AND p.n=1+((ed.pos*2+slots.slot-1)%12)
 )
 UPDATE catalog.review r SET author_display_name=f.nickname,
  content=CASE WHEN r.content LIKE '【课程演示】%' THEN substr(r.content,char_length('【课程演示】')+1) ELSE r.content END

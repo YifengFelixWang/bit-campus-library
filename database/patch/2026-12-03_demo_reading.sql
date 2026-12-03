@@ -126,12 +126,19 @@ DO $$ BEGIN
  IF (SELECT count(*) FROM iam.app_role WHERE role_code='READER')<>1 THEN RAISE EXCEPTION 'READER_ROLE_MISSING'; END IF;
 END $$;
 
+-- Borrower-facing names are a narrow projection; loan readers need no access to iam.
+DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='loan'
+  AND table_name='borrower_account' AND column_name='public_display_name') THEN
+  ALTER TABLE loan.borrower_account ADD COLUMN public_display_name varchar(100);
+ END IF;
+END $$;
 -- Disabled logins and an unmatchable password sentinel identify sample-only readers.
 -- User IDs follow the live identity-service convention under the same writer lock.
 LOCK TABLE iam.app_user IN SHARE ROW EXCLUSIVE MODE;
 CREATE TEMP TABLE de26_people AS
- SELECT n, 'bit_demo26_r' || lpad(n::text,2,'0') AS uname, nickname AS label
- FROM (VALUES (1,'纸间松风'),(2,'晚归的鸽子'),(3,'阿栗'),(4,'半盏清茶'),(5,'慢慢翻页'),(6,'小满'),(7,'北窗听雨'),(8,'蓝墨水'),(9,'山雀'),(10,'白舟'),(11,'橘子汽水'),(12,'青禾')) AS v(n,nickname);
+ SELECT n, 'bit_demo26_r' || lpad(n::text,2,'0') AS uname, nickname AS label, previous_nick, previous_fullname
+ FROM (VALUES (1,'阿栗','纸间松风','陈思远'),(2,'半糖乌龙','晚归的鸽子','周宁'),(3,'小卷毛','阿栗','李嘉欣'),(4,'书签掉了','半盏清茶','顾文清'),(5,'木木','慢慢翻页','程昕'),(6,'今天读几页','小满','赵雨桐'),(7,'北窗','北窗听雨','许知行'),(8,'蓝墨水','蓝墨水','梁悦'),(9,'山雀','山雀','韩若琳'),(10,'阿舟','白舟','宋明轩'),(11,'橘子汽水','橘子汽水','唐婧'),(12,'小满','青禾','沈一帆')) AS v(n,nickname,previous_nick,previous_fullname);
 DO $$ BEGIN
  IF EXISTS (SELECT 1 FROM iam.app_user u JOIN de26_people p ON p.uname=u.username
      WHERE u.password_hash<>'!BIT-DEMO-202612-SYNTHETIC!' OR u.enabled OR u.deleted)
@@ -143,7 +150,7 @@ INSERT INTO iam.app_user(user_id,username,password_hash,display_name,enabled,upd
  FROM de26_people p WHERE NOT EXISTS (SELECT 1 FROM iam.app_user u WHERE u.username=p.uname);
 UPDATE iam.app_user u SET display_name=p.label,updated_at=localtimestamp
  FROM de26_people p WHERE u.username=p.uname AND u.password_hash='!BIT-DEMO-202612-SYNTHETIC!'
- AND NOT u.enabled AND NOT u.deleted AND u.display_name IS DISTINCT FROM p.label;
+ AND NOT u.enabled AND NOT u.deleted AND btrim(u.display_name) IN(p.label,p.uname,'','课程演示读者 '||lpad(p.n::text,2,'0'),p.previous_nick,p.previous_fullname) AND u.display_name IS DISTINCT FROM p.label;
 CREATE TEMP TABLE de26_readers AS
  SELECT p.n,u.user_id,u.display_name,u.updated_at FROM de26_people p JOIN iam.app_user u ON u.username=p.uname;
 INSERT INTO iam.user_role(user_id,role_id)
@@ -151,6 +158,15 @@ INSERT INTO iam.user_role(user_id,role_id)
  WHERE k.role_code='READER' AND NOT EXISTS (SELECT 1 FROM iam.user_role old WHERE old.user_id=r.user_id AND old.role_id=k.role_id);
 INSERT INTO loan.borrower_account(user_id,max_loan_count,active,updated_at)
  SELECT r.user_id,5,true,localtimestamp FROM de26_readers r WHERE NOT EXISTS (SELECT 1 FROM loan.borrower_account x WHERE x.user_id=r.user_id);
+UPDATE loan.borrower_account a SET public_display_name=r.display_name FROM de26_readers r JOIN de26_people p ON p.n=r.n
+ WHERE a.user_id=r.user_id AND r.display_name=p.label AND a.public_display_name IS DISTINCT FROM r.display_name;
+-- Snapshot chosen display names only. Rows without a publishable name retain NULL.
+-- An IAM login name may itself have been used by older data as a placeholder.
+UPDATE loan.borrower_account a SET public_display_name=btrim(u.display_name)
+ FROM iam.app_user u WHERE u.user_id=a.user_id AND NOT u.deleted
+ AND nullif(btrim(u.display_name),'') IS NOT NULL AND lower(btrim(u.display_name))<>lower(btrim(u.username))
+ AND (nullif(btrim(a.public_display_name),'') IS NULL OR lower(btrim(a.public_display_name))=lower(btrim(u.username)))
+ AND a.public_display_name IS DISTINCT FROM btrim(u.display_name);
 INSERT INTO report.reader_dim(user_id,display_name,role_code,source_updated_at,synced_at,deleted)
  SELECT r.user_id,r.display_name,'READER',r.updated_at,localtimestamp,false FROM de26_readers r
  WHERE NOT EXISTS (SELECT 1 FROM report.reader_dim x WHERE x.user_id=r.user_id);

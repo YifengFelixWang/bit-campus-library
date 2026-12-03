@@ -109,7 +109,7 @@
     var loanCols = [
       { key: "loan_id", label: "借阅号", render: function (r) { return '<span class="mono small">' + esc(r.loan_id) + "</span>"; } },
       { key: "book", label: "图书", render: function (r) { return esc(r.book_title); } },
-      { key: "reader", label: "读者", cls: "num", render: function (r) { return "#" + esc(r.user_id); } },
+      { key: "reader", label: "读者", render: function (r) { return esc(r.reader_display_name || "书屋读者"); } },
       { key: "time", label: "借出", render: function (r) { return C.fmtDate(r.borrowed_at); } },
       { key: "status", label: "状态", render: function (r) {
         var label = r.status === "BORROWED" ? (r.overdue ? "逾期" : "在借") : "已归还";

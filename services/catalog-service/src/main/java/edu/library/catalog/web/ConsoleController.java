@@ -95,7 +95,16 @@ public class ConsoleController {
         sql.append(" order by r.created_at desc limit ?");
         args.add(Math.min(limit, 200));
 
-        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray());
+        // 旧读者页取 userName，旧管理台取 username。两个字段都只包含公开署名。
+        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray()).stream()
+                .map(record -> {
+                    Map<String, Object> row = new LinkedHashMap<>(record);
+                    String name = Objects.toString(row.get("authorDisplayName"), "").strip();
+                    if (name.isEmpty()) name = "书屋读者";
+                    row.put("userName", name);
+                    row.put("username", name);
+                    return row;
+                }).toList();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("items", rows);
         data.put("total", rows.size());
