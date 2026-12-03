@@ -7,11 +7,10 @@ import { openLogin } from "../core/login.js";
 import { requestReturn, goPopular, openDetail } from "../composables/useLibraryActions.js";
 import AnnouncementCard from "./AnnouncementCard.js";
 import BookCard from "./BookCard.js";
-import NewArrivalsCarousel from "./NewArrivalsCarousel.js";
 
 export default {
   name: "HomeView",
-  components: { AnnouncementCard, BookCard, NewArrivalsCarousel },
+  components: { AnnouncementCard, BookCard },
   setup() {
     const category = ref("全部");
     let observer = null;
@@ -31,6 +30,17 @@ export default {
       // 读一下 store.revision 才能让借书/还书后的刷新带动榜单重排。
       const revision = store.revision;
       return api.hotByCategory(category.value, 8);
+    });
+    const featuredBooks = computed(function () {
+      const onShelf = store.books.filter(book => book.shelf_status === "on_shelf");
+      const computing = onShelf.filter(book => book.category === "计算机");
+      const literature = onShelf.filter(book => book.category === "文学");
+      const picks = [];
+      for (let i = 0; i < Math.max(computing.length, literature.length) && picks.length < 8; i++) {
+        if (computing[i]) picks.push(computing[i]);
+        if (literature[i] && picks.length < 8) picks.push(literature[i]);
+      }
+      return picks;
     });
     const borrowTitle = computed(function () {
       if (!store.stats) return "";
@@ -154,7 +164,7 @@ export default {
     });
     return {
       store, stats, mine, staff, homeAnnouncements, noticeMoreText,
-      categories, books, category, setCategory, resetFilters, borrowTitle,
+      categories, books, featuredBooks, category, setCategory, resetFilters, borrowTitle,
       activeLoans, loansSummary, popularTotal, daysInfo, returnLoan, loginForLoans,
       browsePopular, openShelf, fmtDate, loanRuleText, loanEmpty, loanEmptyAction,
       heroAvailable, heroTotal, availableTitle, topRated, topScore, topLabel, topTitle,
@@ -169,11 +179,11 @@ export default {
             <p class="eyebrow">BIT BOOKS · DATABASE COURSE PROJECT</p>
             <h1>在BIT书屋，<br><span class="accent">遇见更大的世界</span></h1>
             <div class="hero-cta">
-              <a class="btn btn-primary hero-cta-main" href="#popular">
+              <a class="btn btn-primary hero-cta-main" href="#new-arrivals">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/>
                 </svg>
-                查看热门图书
+                看计算机与文学推荐
               </a>
               <a class="hero-cta-link" href="#my-loans">我的借阅 · 还书 →</a>
               <a class="hero-cta-link" href="#library">进入全部图书搜索 →</a>
@@ -183,9 +193,9 @@ export default {
           <div class="hero-visual">
             <div class="glow" aria-hidden="true"></div>
             <div class="cover-stack" aria-hidden="true">
-              <div class="stack-item stack-1"><span class="stack-cat">历史</span><span class="stack-title">人类简史</span></div>
+              <div class="stack-item stack-1"><span class="stack-cat">计算机</span><span class="stack-title">数据库系统概念</span></div>
               <div class="stack-item stack-2"><span class="stack-cat">文学</span><span class="stack-title">活着</span></div>
-              <div class="stack-item stack-3"><span class="stack-cat">科幻</span><span class="stack-title">三体</span></div>
+              <div class="stack-item stack-3"><span class="stack-cat">文学</span><span class="stack-title">红楼梦</span></div>
             </div>
             <button type="button" class="floating-card fc-top" :title="topTitle" :aria-label="topTitle" @click="openTopRated">
               <span class="fc-icon" aria-hidden="true">
@@ -200,6 +210,19 @@ export default {
               <span><strong id="heroAvailable">{{ heroAvailable }}<em class="fc-unit">册</em></strong><small>可借图书<i class="fc-arrow" aria-hidden="true">→</i></small></span>
             </button>
           </div>
+        </div>
+      </section>
+
+      <section class="section section-new" id="new-arrivals">
+        <div class="container">
+          <div class="section-head">
+            <h2>计算机与文学推荐</h2>
+            <a class="notice-link" href="#library">查看全部图书 →</a>
+          </div>
+          <div class="book-grid" v-if="featuredBooks.length">
+            <BookCard v-for="(book, i) in featuredBooks" :key="book.id" :book="book" :index="i"></BookCard>
+          </div>
+          <p v-else-if="store.ready">这两个分类暂无在架图书。</p>
         </div>
       </section>
 
@@ -230,18 +253,6 @@ export default {
             <h3>暂时没有公告</h3>
             <p>馆员发布公告后会显示在这里。</p>
           </div>
-        </div>
-      </section>
-
-      <section class="section section-new" id="new-arrivals">
-        <div class="container">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">JUST ARRIVED</p>
-              <h2>新上架图书</h2>
-            </div>
-          </div>
-          <NewArrivalsCarousel></NewArrivalsCarousel>
         </div>
       </section>
 
